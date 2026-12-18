@@ -1,157 +1,210 @@
-# Bold BI on Google Kubernetes Engine
+# Deploy Bold BI on Google GKE using kubectl
 
-For fresh installation, continue with the following steps to deploy Bold BI On-Premise in Google Kubernetes Engine (GKE).
+This guide explains how to deploy Bold BI on Google Kubernetes Engine (GKE) using `kubectl` and the Kubernetes manifests in this repository.
 
-1. Download the following files for Bold BI deployment in GKE:
+> **Prefer Helm?** See [Deploy Bold BI using Helm](../helm/README.md). Helm keeps all of your settings in one file and makes upgrades easier.
 
-    * [namespace.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/namespace.yaml)
-    * [secrets.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/secrets.yaml)
-    * [db-server-secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/db-server-secret.yaml)
-    * [license-key-secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/license-key-secret.yaml)
-    * [root-user-details.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/root-user-details.yaml)
-    * [log4net_config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/log4net_config.yaml)
-    * [branding_config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/branding_config.yaml)
-    * [pvclaim_gke.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/pvclaim_gke.yaml)
-    * [deployment.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/deployment.yaml)
-    * [hpa_gke.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/hpa_gke.yaml)
-    * [service.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/service.yaml)
-    * [ingress.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/ingress.yaml)
+## Contents
 
-2. Create a Kubernetes cluster in Google Cloud Platform (GCP) to deploy Bold BI.
+1. [Before you begin](#before-you-begin)
+2. [Step 1: Download the deployment files](#step-1-download-the-deployment-files)
+3. [Step 2: Configure storage](#step-2-configure-storage)
+4. [Step 3: Prepare the cluster](#step-3-prepare-the-cluster)
+5. [Step 4: Create the namespace, secrets, and configuration](#step-4-create-the-namespace-secrets-and-configuration)
+6. [Step 5: Configure the ingress](#step-5-configure-the-ingress)
+7. [Step 6: Set the application URL](#step-6-set-the-application-url)
+8. [Step 7: Deploy Bold BI](#step-7-deploy-bold-bi)
+9. [Step 8: Verify the deployment and open Bold BI](#step-8-verify-the-deployment-and-open-bold-bi)
+10. [Next steps](#next-steps)
 
-   https://console.cloud.google.com/kubernetes 
+## Before you begin
 
-3. Create a Google filestore instance to store the shared folders for application usage.
+* You have created an Google GKE cluster that meets the [prerequisites](../README.md#prerequisites), and `kubectl` is connected to it. See [Create and connect to a cluster](pre-requisites.md#create-and-connect-to-a-cluster).
+* You have created a **GCP Filestore** instance in the same region and VPC network as the cluster, as described in [GKE file storage](pre-requisites.md#gke-file-storage).
 
-   https://console.cloud.google.com/filestore 
+  > Object storage is not currently supported on GKE, so Bold BI uses Filestore as a ReadWriteMany (RWX) Persistent Volume.
+* (Optional) A database server, a domain name, and an SSL certificate are ready.
 
-4. Note the **File share name** and **IP address** after creating filestore instance.
+> **Tip:** Create the cluster, the database, and the storage in the same region and network for the best performance.
 
-![File Share details](images/gke_file_share_details.png)
+## Step 1: Download the deployment files
 
-5. Open **pvclaim_gke.yaml** file, downloaded in **Step 1**. Replace the **File share name** and **IP address** noted in above step to the `<file_share_name>` and `<file_share_ip_address>` places in the file. You can also change the storage size in the YAML file. Save the file once you replaced the file share name and file share IP address.
+Create a working folder and download the following files into it.
 
-![PV Claim](images/gke_pvclaim.png)
+**Files needed for every deployment:**
 
-6. Connect with your GKE cluster.
+| File | Purpose |
+| --- | --- |
+| [namespace.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/namespace.yaml) | Creates the `bold-services` namespace. |
+| [secrets.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/secrets.yaml) | Optional features such as Bing Maps and Azure Application Insights. |
+| [db-server-secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/db-server-secret.yaml) | (Optional) Database connection details for automatic startup. |
+| [license-key-secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/license-key-secret.yaml) | (Optional) Bold BI license key. |
+| [root-user-details.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/root-user-details.yaml) | (Optional) Administrator account for automatic startup. |
+| [log4net_config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/log4net_config.yaml) | Logging configuration. |
+| [branding_config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/branding_config.yaml) | (Optional) Logos, site name, and site identifier. |
+| [bold-services-urls-config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/bold-services-urls-config.yaml) | Internal service URLs. |
+| [hpa_gke.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/hpa_gke.yaml) | Horizontal Pod Autoscaler rules. |
+| [service.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/service.yaml) | Kubernetes services for each Bold BI component. |
+| [ingress.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/ingress.yaml) | NGINX ingress rules. |
 
-   https://cloud.google.com/kubernetes-engine/docs/quickstart 
+**Storage files:**
 
-7. After connecting with your cluster, deploy the latest Nginx ingress controller to your cluster and set **allow-snippet-annotations** as true using the following commands.
+| File | Purpose |
+| --- | --- |
+| [pvclaim_gke.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/pvclaim_gke.yaml) | Persistent Volume and claim for Filestore. |
+| [deployment.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/deployment.yaml) | Bold BI deployments. |
+
+> **Tip:** You can download all common files at once with the following commands (Linux, macOS, or Git Bash):
+>
+> ```sh
+> BASE=https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy
+> for f in pvclaim_gke.yaml deployment.yaml namespace.yaml secrets.yaml db-server-secret.yaml license-key-secret.yaml root-user-details.yaml log4net_config.yaml branding_config.yaml bold-services-urls-config.yaml hpa_gke.yaml service.yaml ingress.yaml; do curl -fsSLO "$BASE/$f"; done
+> ```
+
+## Step 2: Configure storage
+
+1. Note the **File share name** and the **IP address** of your Filestore instance.
+
+   ![File Share details](images/gke_file_share_details.png)
+
+2. Open `pvclaim_gke.yaml` and replace `<file_share_name>` and `<file_share_ip_address>` with your values. You can also change the storage size. Save the file.
+
+   ![PV Claim](images/gke_pvclaim.png)
+
+## Step 3: Prepare the cluster
+
+### Install an ingress controller
+
+Install the NGINX ingress controller and allow snippet annotations:
 
 ```sh
 kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.11.3/deploy/static/provider/cloud/deploy.yaml
+```
 
+```sh
+# Linux / macOS
+kubectl patch configmap ingress-nginx-controller -n ingress-nginx -p '{"data":{"allow-snippet-annotations":"true"}}' --type=strategic
+
+# Windows PowerShell
 kubectl patch configmap ingress-nginx-controller -n ingress-nginx -p '{\"data\":{\"allow-snippet-annotations\":\"true\"}}' --type=strategic
 ```
 
-8. Navigate to the folder where the deployment files were downloaded from **Step 1**.
+> The Ingress NGINX Controller project is retired as of March 2026. To use Traefik, Istio, or Kong instead, see [Load balancing](pre-requisites.md#load-balancing).
 
-9. Run the following command to create the namespace for deploying Bold BI.
+## Step 4: Create the namespace, secrets, and configuration
 
-```sh
-kubectl apply -f namespace.yaml
-```
+1. **(Optional) Fill in the secrets.** If you fill in these files, Bold BI configures itself automatically on first start. If you leave them empty, you will enter the same details in the browser during [application startup](https://help.boldbi.com/embedded-bi/application-startup).
 
-10. Run the following command to create the secrets.
+   | File | What to enter |
+   | --- | --- |
+   | `db-server-secret.yaml` | Database type (`postgresql`, `mssql`, `mysql`, or `oracle`), host, port, user name, password, and (optionally) database name and schema. |
+   | `license-key-secret.yaml` | Your Bold BI license key. |
+   | `root-user-details.yaml` | Email address and password of the first administrator. The password must have at least 6 characters, including an uppercase letter, a lowercase letter, a number, and a special character. |
+   | `secrets.yaml` | To use the **Bing Maps** widget, set `widget_bing_map_enable_secret` to `"true"` and enter your API key in `widget_bing_map_api_key_secret`. |
 
-```sh
-kubectl apply -f secrets.yaml
+2. **Go to the folder** that contains the downloaded files.
 
-kubectl apply -f license-key-secret.yaml
+3. **Create the namespace:**
 
-kubectl apply -f db-server-secret.yaml
+   ```sh
+   kubectl apply -f namespace.yaml
+   ```
 
-kubectl apply -f root-user-details.yaml
-```
+4. **Create the secrets:**
 
-11. Run the following command to create the configmap.
+   ```sh
+   kubectl apply -f secrets.yaml
+   kubectl apply -f license-key-secret.yaml
+   kubectl apply -f db-server-secret.yaml
+   kubectl apply -f root-user-details.yaml
+   ```
 
-```sh
-kubectl apply -f log4net_config.yaml
+5. **Create the configuration maps:**
 
-kubectl apply -f branding_config.yaml
+   ```sh
+   kubectl apply -f log4net_config.yaml
+   kubectl apply -f branding_config.yaml
+   kubectl apply -f bold-services-urls-config.yaml
+   ```
 
-kubectl apply -f bold-services-urls-config.yaml
-```
+## Step 5: Configure the ingress
 
-12. If you have a DNS to map with the application, then you can continue with the following steps, else skip to **Step 15**. 
+1. **(Optional) Use your own domain.** Open `ingress.yaml`, uncomment the `host` line, and replace `example.com` with your domain name.
 
-13. Open the **ingress.yaml** file. Uncomment the host value and replace your DNS hostname with `example.com` and save the file.
+2. **(Optional) Enable HTTPS.** If you have an SSL certificate for your domain:
 
-14. If you have the SSL certificate for your DNS and need to configure the site with your SSL certificate, follow the below step or you can skip to **Step 15**.
+   1. Create a TLS secret:
 
-15. Run the following command to create a TLS secret with your SSL certificate.
+      ```sh
+      kubectl create secret tls bold-tls -n bold-services --key <key-path> --cert <certificate-path>
+      ```
 
-```sh
-kubectl create secret tls bold-tls -n bold-services --key <key-path> --cert <certificate-path>
-```
+   2. In `ingress.yaml`, uncomment the `tls` section and replace `example.com` with your domain name.
 
-16. Now, uncomment the `tls` section and replace your DNS hostname with `example.com` in ingress spec and save the file.
+   ![ingress DNS](images/ingress_yaml.png)
 
-![ingress DNS](images/ingress_yaml.png)
+3. **Apply the ingress:**
 
-17. Run the following command for applying the Bold BI ingress to get the IP address of Nginx ingress.
+   ```sh
+   kubectl apply -f ingress.yaml
+   ```
 
-```sh
-kubectl apply -f ingress.yaml
-```
+4. **Get the ingress address.** Run the following command until a value appears in the `ADDRESS` column:
 
-18.	Now, run the following command to get the ingress IP address,
+   ```sh
+   kubectl get ingress -n bold-services
+   ```
 
-```sh
-kubectl get ingress -n bold-services
-```
-Repeat the above command till you get the IP address in ADDRESS tab as shown in the following image.
-![Ingress Address](images/ingress_address.png) 
+   ![Ingress Address](images/ingress_address.png)
 
-19.	Note the ingress IP address and map it with your DNS, if you have added the DNS in **ingress.yaml** file. If you do not have the DNS and want to use the application, then you can use the ingress IP address.
+5. **Map your domain.** If you set a domain in `ingress.yaml`, create a DNS record that points the domain to the ingress IP address. If you do not have a domain, you can use the ingress address directly.
 
-20. Open the **deployment.yaml** file from the downloaded files in **Step 1**. Replace your DNS or ingress IP address in `<application_base_url>` place.
-    
-    Ex:  `http://example.com`, `https://example.com`, `http://<ingress_ip_address>`
+## Step 6: Set the application URL
 
-21. Read the optional client library license agreement from the following link.
+1. Open `deployment.yaml`.
 
-    [Consent to deploy client libraries](../docs/consent-to-deploy-client-libraries.md)
+2. Replace `<application_base_url>` with the URL that users will use to open Bold BI, including `http://` or `https://`. For example:
+   * `https://bi.example.com`
+   * `http://bi.example.com`
+   * `http://<ingress-address>`
 
-22. By default all the client libraries will be installed for Bold BI in Kubernetes. Still you can still overwrite them by mentioning the required libraries as comma seperated like below in the environment variable noted from the above link.
+3. **(Optional) Choose the client libraries.** All optional client libraries are installed by default. To install only some of them, edit the `INSTALL_OPTIONAL_LIBS` value as a comma-separated list. Read [Consent to deploy client libraries](consent-to-deploy-client-libraries.md) before you change this value.
 
-<img src="images/deployment_yaml.png" alt="Image" style="display: block; margin: 0 auto" />
+   <img src="images/deployment_yaml.png" alt="INSTALL_OPTIONAL_LIBS in the deployment file" style="display: block; margin: 0 auto" />
 
-23. If you need to use **Bing Map** widget feature, enter value for `widget_bing_map_enable` environment variable as `true` and API key value for `widget_bing_map_api_key` in the **secrets.yaml** file downloaded in step 1.
-
-24.	Now, run the following commands one by one:
+## Step 7: Deploy Bold BI
 
 ```sh
 kubectl apply -f pvclaim_gke.yaml
-```
-
-```sh
 kubectl apply -f deployment.yaml
-```
-
-```sh
 kubectl apply -f hpa_gke.yaml
-```
-
-```sh
 kubectl apply -f service.yaml
 ```
 
-25.	Wait for some time till the Bold BI On-Premise application deployed to your Google Kubernetes cluster.
+## Step 8: Verify the deployment and open Bold BI
 
-26.	Use the following command to get the pods status.
+1. Watch the pods until every pod shows `Running` and `READY` shows `1/1`. The first start can take several minutes while images are downloaded.
 
-```sh
-kubectl get pods -n bold-services
-```
-![Pod status](images/pod_status.png) 
+   ```sh
+   kubectl get pods -n bold-services -w
+   ```
 
-27. Wait till you see the applications in running state. Then, use your DNS or ingress IP address you got from **Step 18** to access the application in the browser.
+   ![Pod status](images/pod_status.png)
 
-28.	Configure the Bold BI On-Premise application startup to use the application. Please refer the following link for more details on configuring the application startup.
-    
-    https://help.boldbi.com/embedded-bi/application-startup
+2. Open the application URL from [Step 6](#step-6-set-the-application-url) in a browser.
 
-29. You can enable the **Upgrade Center** feature to manage in-application upgrades directly from the Bold BI administration panel. Refer to the [Upgrade Center configuration guide](upgrade-center-deployment.md#deploy-upgrade-center-using-kubectl) for deployment steps using kubectl.
+3. If you did not fill in the secrets in Step 4, complete the [application startup](https://help.boldbi.com/embedded-bi/application-startup) in the browser.
+
+### Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Pods stay in `Init` | `id-web` is not ready yet. Check its logs: `kubectl logs deployment/id-web-deployment -n bold-services`. |
+| Pods stay in `Pending` | The Persistent Volume Claim is not bound. Run `kubectl get pvc -n bold-services` and check the file share details in `pvclaim_gke.yaml`. |
+| The browser cannot reach the site | Check that the DNS record points to the ingress address and that `<application_base_url>` matches the URL that you open. |
+
+## Next steps
+
+* [Enable the Upgrade Center](upgrade-center-deployment.md#deploy-upgrade-center-using-kubectl) to install upgrades from the Bold BI administration panel.
+* [Configure SSL with cert-manager](FAQ/how-to-manually-configure-ssl-using-cert-manager-in-bold-bi-kubernetes-deployment.md).
+* [Upgrade Bold BI](upgrade.md).

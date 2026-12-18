@@ -1,874 +1,368 @@
 # Deploy Bold BI using Helm
 
-This chart installs [Bold BI](https://www.boldbi.com/) on Kubernetes. You can create Kubernetes cluster in cloud cluster providers(GKE, AKS, EKS and OKE). Please follow the below documentation for Bold BI deployment in a specific cloud environments.
+This guide explains how to install [Bold BI](https://www.boldbi.com/) on a Kubernetes cluster with the Bold BI Helm chart. It covers Amazon EKS, Azure AKS, Oracle OKE, Google GKE, Alibaba ACK, and on-premises clusters.
 
-## Deployment prerequisites
+To deploy Bold BI and Bold Reports together, see [Common deployment using Helm](bold-common/README.md).
 
-* [Install Helm](https://helm.sh/docs/intro/install/) to deploy Bold BI using Helm.
-* [Install Kubectl](https://kubernetes.io/docs/tasks/tools/#kubectl)
-* [File Storage](docs/pre-requisites.md#file-storage)
-* [Create and connect a cluster](docs/pre-requisites.md#create-and-connect-a-cluster)
-* [Load Balancing](docs/pre-requisites.md#load-balancing)
+## Contents
 
-> **Note:** Note the [Ingress IP address](docs/pre-requisites.md#get-ingress-ip) and map it with a DNS to crafting values.yaml when installing Bold BI with helm chart.
+1. [Before you begin](#before-you-begin)
+2. [Step 1: Add the Bold BI Helm repository](#step-1-add-the-bold-bi-helm-repository)
+3. [Step 2: Prepare your values.yaml](#step-2-prepare-your-valuesyaml)
+4. [Step 3: Configure storage](#step-3-configure-storage)
+5. [Step 4: (Optional) Configure automatic application startup](#step-4-optional-configure-automatic-application-startup)
+6. [Step 5: Install Bold BI](#step-5-install-bold-bi)
+7. [Step 6: Verify the deployment and open Bold BI](#step-6-verify-the-deployment-and-open-bold-bi)
+8. [Upgrade](#upgrade)
+9. [Uninstall](#uninstall)
+10. [Configuration reference](#configuration-reference)
 
-## Get Repo Info
+## Before you begin
 
-1. Add the Bold BI helm repository
+Make sure that the following are ready:
 
-```console
+| Requirement | Details |
+| --- | --- |
+| **Tools** | [Helm](https://helm.sh/docs/intro/install/) and [kubectl](https://kubernetes.io/docs/tasks/tools/#kubectl) are installed. |
+| **Cluster** | A Kubernetes cluster (1.29 or later) that meets the [prerequisites](../README.md#prerequisites), with `kubectl` connected to it. See [Create and connect to a cluster](docs/pre-requisites.md#create-and-connect-to-a-cluster). |
+| **Storage** | **Object storage (recommended for EKS, AKS, and OKE):** an Amazon S3 bucket, Azure Blob container, or OCI Object Storage bucket and its credentials. See the [Storage Configuration Guide](../docs/storage.md).<br/>**File storage (GKE, ACK, on-premises):** a ReadWriteMany file share. See [File storage](docs/pre-requisites.md#file-storage). |
+| **Ingress controller** | An ingress controller is installed. The provider values files use **Traefik** by default. To use NGINX, Istio, Kong, or an ALB, change `loadBalancer.type`. See [Load balancing](docs/pre-requisites.md#load-balancing). |
+| **Application URL** | The [ingress IP address](docs/pre-requisites.md#get-ingress-ip), or a domain name that points to it. |
+| **Database** (optional) | A PostgreSQL, SQL Server, MySQL, or Oracle server, if you want Bold BI to configure itself automatically. |
+
+> **Tip:** For the best performance, create the cluster, the database, and the storage in the same region and network.
+
+## Step 1: Add the Bold BI Helm repository
+
+```sh
 helm repo add boldbi https://boldbi.github.io/boldbi-server-in-kubernetes
 helm repo update
 ```
 
-2. View charts in repo
+Confirm that the chart is available:
 
 ```console
-helm search repo boldbi
-
+$ helm search repo boldbi
 NAME            CHART VERSION   APP VERSION     DESCRIPTION
-boldbi/boldbi   17.3.14           17.3.14         Embed powerful analytics inside your apps and t...
+boldbi/boldbi   17.3.14         17.3.14         Embed powerful analytics inside your apps and t...
 ```
 
-_See [helm repo](https://helm.sh/docs/helm/helm_repo/) for command documentation._
+<details>
+<summary><b>Troubleshooting: "404 Not Found" when running <code>helm repo update</code></b></summary>
 
-## Install Chart
-
-For Helm chart, you'll need to craft a `values.yaml`.
-
-* For `GKE` please download the values.yaml file [here](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/gke-values.yaml).
-* For `EKS` please download the values.yaml file [here](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/eks-values.yaml).
-* For `AKS` please download the values.yaml file [here](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/aks-values.yaml).
-* For `OKE` please download the values.yaml file [here](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/oke-values.yaml).
-* For `ACK` please download the values.yaml file [here](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/ack-values.yaml).
-
-> **Note:** Items marked with `*` are mandatory fields in values.yaml
-
-<br/>
-
-<table>
-    <tr>
-      <td>
-       <b>Name</b>
-      </td>
-      <td>
-       <b>Description</b>
-      </td>
-    </tr>
-    <tr>
-      <td>
-       namespace
-      </td>
-      <td>
-       The namespace in which the Bold BI resources will be deployed in the kubernetes cluster.<br/>
-       The default namespace is <i>bold-services</i>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       appBaseUrl *
-      </td>
-      <td>
-       Domain with http/https protocol. Follow the <a href='docs/configuration.md#ssl-configuration'>SSL Configuration</a> to configure SSL certificate for https protocol after deploying Bold BI in your cluster.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       optionalLibs
-      </td>
-      <td>
-       These are the client libraries used in Bold BI by default.<br/>
-       '<i>mongodb,mysql,influxdb,snowflake,oracle,google,clickhouse</i>'<br/>
-       Please refer to <a href='docs/configuration.md#client-libraries'>Optional Client Libraries</a> section to know more.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       clusterProvider
-      </td>
-      <td>
-       The type of kubernetes cluster provider you are using.<br/>
-       The recommended values are '<i>gke,eks, aks and oke</i>'.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       persistentVolume *
-      </td>
-      <td>
-       Please refer to <a href='docs/configuration.md#persistent-volume'>this</a> section to know more on how to set Persistent Volumes for Bold BI.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       loadBalancer
-      </td>
-      <td>
-       Currently we have provided support for Nginx, Istio and Kong as Load Balancers in Bold BI. Please refer to <a href='docs/configuration.md#load-balancing'>this</a> section for configuring Load balancer for Bold BI.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       subApplication
-      </td>
-      <td>
-       Set **enabled: true** if you want to host your application under a subpath. Use subPath to specify the desired subpath (default is boldservices).
-      </td>
-    </tr>
-    <tr>
-      <td>
-       autoscaling
-      </td>
-      <td>
-       By default autoscaling is enabled in Bold BI. Please refer to <a href='docs/configuration.md#auto-scaling'>this</a> section to configure autoscaling in Bold BI.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       bingMapWidget
-      </td>
-      <td>
-       Please refer to <a href='docs/configuration.md#bing-map-widget'>this</a> section to configure Bing Map Widget in Bold BI.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       customLocalePath
-      </td>
-      <td>
-       `customLocalePath` specifies the file path to a customer-provided localization resource. This file contains translations of strings, labels, messages, and other UI text elements customized for the customer's language and regional preferences.
-      </td>
-    </tr>
-        <tr>
-      <td>
-       customSizePdfExport
-      </td>
-      <td>
-       To utilize a customized page size for A4 PDF export, set this feature to true. By default, this feature is set to false.
-      </td>
-    </tr>
-        <tr>
-      <td>
-       browserTimeZone
-      </td>
-      <td>
-       If you need to use Browser time zone feature , enable this to true. By default this feature will be set to false. 
-      </td>
-    </tr>
-        <tr>
-      <td>
-       useSiteIdendifier
-      </td>
-      <td>
-       The variable is optional, and the default value is TRUE. 
-       By default, all sites in Bold BI require a site identifier, which differentiates sites on the same domain. That is https://example.com/bi/site/<site_identifier>
-       You can ignore the site identifier by setting the value as FALSE. If the site identifier is disabled, each site requires a unique domain.
-      </td>
-    </tr>
-        <tr>
-      <td>
-       queryMetricsInDebugFiles
-      </td>
-      <td>
-       If the query metrics needs to be logged in debug files, enable this to true. By default, this option is set to false.
-      </td>
-    </tr>
-        <tr>
-      <td>
-       queryMetricsWithQueryInDebugFiles
-      </td>
-      <td>
-       If the query and query metrics needs to be logged in debug files, enable this to true. By default, this option is set to false.
-      </td>
-    </tr>
-    </tr>
-        <tr>
-      <td>
-       azureApplicationInsights:<br />
-       connectionString: ""
-      </td>
-      <td>
-       Integrating Azure Application Insights with Bold BI Enterprise Edition enables you to track and visualize your application's performance, detect issues, and enhance your application's overall reliability.
-      </td>
-    </tr>
-        <tr>
-      <td>
-        tolerationEnable: false<br />
-        tolerations:
-      </td>
-      <td>
-        Tolerations allow pods to be scheduled onto nodes with matching <b>taints</b>. 
-        By default, this is set to <code>false</code>. 
-        <br /> 
-        Set this to <code>true</code> if your cluster uses tolerations. 
-        <br />
-        You can define multiple tolerations with the following fields:
-        <ul>
-          <li><b>key</b>: The taint key to tolerate.</li>
-          <li><b>operator</b>: Defines how the key is compared (e.g., <code>Equal</code>, <code>Exists</code>).</li>
-          <li><b>value</b>: The taint value to match.</li>
-          <li><b>effect</b>: The effect of the taint to tolerate (e.g., <code>NoSchedule</code>, <code>NoExecute</code>).</li>
-        </ul>
-        For more details, see the Kubernetes documentation on 
-        <a href="https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/" target="_blank">Taints and Tolerations</a>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-        nodeAffinityEnable: false<br />
-        nodeAffinity:
-      </td>
-      <td>
-        Node affinity ensures that pods are scheduled onto nodes with matching <b>labels</b>. 
-        By default, this is set to <code>false</code>. 
-        <br />
-        Set this to <code>true</code> if you want to enforce node affinity in your cluster. 
-        <br />
-        Define affinity rules using:
-        <ul>
-          <li><b>key</b>: Node label key.</li>
-          <li><b>operator</b>: How the key is compared (e.g., <code>In</code>, <code>NotIn</code>).</li>
-          <li><b>value</b>: Label values to match.</li>
-        </ul>
-        Reference: <a href="https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#affinity-and-anti-affinity" target="_blank">Kubernetes Node Affinity</a>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-        podAffinityEnable: false
-      </td>
-      <td>
-        Pod affinity allows you to schedule pods onto nodes where other specific pods are already running. 
-        By default, this is set to <code>false</code>. 
-        <br />
-        Use pod affinity when you want pods to run <b>together</b> for performance, locality, or dependency reasons. 
-        <br />
-        Reference: <a href="https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#inter-pod-affinity-and-anti-affinity" target="_blank">Kubernetes Pod Affinity</a>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-        podAntiAffinityEnable: false
-      </td>
-      <td>
-        Pod anti-affinity ensures that pods are <b>not</b> scheduled onto nodes where other specific pods are running. 
-        By default, this is set to <code>false</code>. 
-        <br />
-        Use pod anti-affinity to improve reliability by spreading pods across different nodes. 
-        <br />
-        Reference: <a href="https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#inter-pod-affinity-and-anti-affinity" target="_blank">Kubernetes Pod Anti-Affinity</a>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-        upgradeCenter.enabled
-      </td>
-      <td>
-        Set to <code>true</code> to deploy and enable the Upgrade Center service for Bold BI. Default is <code>false</code>.<br /><br />
-        For full configuration options (credentials, resources, and validation settings), refer to the <a href="../docs/upgrade-center-deployment.md#deploy-upgrade-center-using-helm">Upgrade Center configuration guide</a>.
-      </td>
-    </tr>
-    </table>
-<br/>
-
-## Environment variables for configuring Application Startup in backend
-
-The following environment variables are optional. If not provided, a manual Application Startup configuration is needed.
-
-<table>
-    <tr>
-      <td>
-       <b>Name</b>
-      </td>
-      <td>
-       <b>Description</b>
-      </td>
-    </tr>
-    <tr>
-      <td>
-       licenseKey
-      </td>
-      <td>
-       License key of Bold BI.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       email *
-      </td>
-      <td>
-       It should be a valid email.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       password *
-      </td>
-      <td>
-       It should meet our password requirements. <br /> <br />Note: <br />The password must meet the following requirements: it must contain at least 6 characters, including 1 uppercase letter, 1 lowercase letter, 1 numeric character, and 1 special character. 
-      </td>
-    </tr>
-    <tr>
-      <td>
-       dbType *
-      </td>
-      <td>
-       Type of database server can be used for configuring the Bold BI.<br/><br />The following DB types are accepted:<br />1. mssql – Microsoft SQL Server/Azure SQL Database<br />2. postgresql – PostgreSQL Server<br />3. mysql – MySQL/MariaDB Server<br />4. oracle – Oracle Server
-      </td>
-    </tr>
-    <tr>
-      <td>
-       dbHost *
-      </td>
-      <td>
-       Name of the Database Server
-      </td>
-    </tr>
-    <tr>
-      <td>
-       dbPort
-      </td>
-      <td>
-       The system will use the following default port numbers based on the database server type.<br />PostgreSQL – 5432<br />MySQL -3306<br />Oracle - 1521<br />Please specify the port number for your database server if it is configured on a different port.<br /><br />For MS SQL Server, this parameter is not necessary.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       dbUser *
-      </td>
-      <td>
-       Username for the database server<br /><br />Please refer to [this documentation](https://help.boldbi.com/embedded-bi/faq/what-are-the-database-permissions-required-to-set-up-bold-bi-embedded/) for information on the user's permissions.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       dbPassword *
-      </td>
-      <td>
-       The database user's password
-      </td>
-    </tr>
-    <tr>
-      <td>
-       dbName
-      </td>
-      <td>
-       If the database name is not specified, the system will create a new database called bold-services.<br /><br />If you specify a database name, it should already exist on the server.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       maintenanceDB
-      </td>
-      <td>
-       For PostgreSQL DB Servers, this is an optional parameter.<br />The system will use the database name `postgres` by default.<br />If your database server uses a different default database, please provide it here.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       dbAdditionalParameters
-      </td>
-      <td>
-       If your database server requires additional connection string parameters, include them here.<br /><br />Connection string parameters can be found in the official document.<br />My SQL: https://dev.mysql.com/doc/connector-net/en/connector-net-8-0-connection-options.html<br />PostgreSQL: https://www.npgsql.org/doc/connection-string-parameters.html<br />MS SQL: https://docs.microsoft.com/en-us/dotnet/api/system.data.sqlclient.sqlconnection.connectionstring<br />Oracle: https://docs.oracle.com/en/database/oracle/oracle-database/19/odpnt/ConnectionConnectionString.html<br /><br /><b>Note:</b> A semicolon(;) should be used to separate multiple parameters.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       dbSchema
-      </td>
-      <td>
-       A database schema defines the structure, organization, and constraints of data within a database, including tables, fields, relationships, and indexes<br /><br />In MSSQL, the default schema is dbo.<br />
-       In PostgreSQL, the default schema is public.<br /><br />
-       Both schemas contain tables and other database objects by default.
-      </td>
-    </tr>
-</table>
-<br/>
-
-## Environment variables for configuring Upgrade Center
-
-The following environment variables are used to configure the Upgrade Center service for Bold BI. Set `upgradeCenter.enabled: true` to deploy the service. For full deployment steps and configuration details, refer to the [Upgrade Center configuration guide](../docs/upgrade-center-deployment.md#deploy-upgrade-center-using-helm).
-
-<table>
-    <tr>
-      <td>
-       <b>Name</b>
-      </td>
-      <td>
-       <b>Description</b>
-      </td>
-    </tr>
-    <tr>
-      <td>
-       upgradeCenter.enabled
-      </td>
-      <td>
-       Set to <code>true</code> to deploy and enable the Upgrade Center service for Bold BI. Default is <code>false</code>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       upgradeCenter.resources.requests.cpu
-      </td>
-      <td>
-       CPU request for Upgrade Center pods. Default is <code>250m</code>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       upgradeCenter.resources.requests.memory
-      </td>
-      <td>
-       Memory request for Upgrade Center pods. Default is <code>512Mi</code>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       upgradeCenter.resources.limits.cpu
-      </td>
-      <td>
-       CPU limit for Upgrade Center pods. Default is <code>1</code>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       upgradeCenter.resources.limits.memory
-      </td>
-      <td>
-       Memory limit for Upgrade Center pods. Default is <code>1536Mi</code>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       upgradeCenter.secret.adminUsername
-      </td>
-      <td>
-       Root user administrator username for Upgrade Center authentication. If not provided, the username from <code>rootUserDetails.email</code> will be used. This field is optional if <code>rootUserDetails</code> is already configured.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       upgradeCenter.secret.adminPassword
-      </td>
-      <td>
-       Root user administrator password for Upgrade Center authentication. If not provided, the password from <code>rootUserDetails.password</code> will be used. This field is optional if <code>rootUserDetails</code> is already configured.
-      </td>
-    </tr>
-</table>
-<br/>
-
-> **StorageClass requirement:** Upgrade Center creates a temporary shared volume for validation state. The Kubernetes cluster must have a working default StorageClass and the matching CSI driver installed. If the default StorageClass cannot provision a volume, the validation pod remains in `Pending` state.
-
-<br/>
-
-## Environment variables for configuring Branding in backend
-
-The following environment variables are optional. If they are not provided, Bold BI will use the default configured values.
-
-<table>
-   <tr>
-      <td>
-       <b>Name</b>
-      </td>
-      <td>
-       <b>Description</b>
-      </td>
-    </tr>
-    <tr>
-      <td>
-       mainLogo
-      </td>
-      <td>   
-       This is header logo for the application and the preferred image size is 40 x 40 pixels.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       loginLogo
-      </td>
-      <td>     
-       This is login logo for the application and the preferred image size is 200 x 40 pixels.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       emailLogo
-      </td>
-      <td>     
-       This is email logo, and the preferred image size is 200 x 40 pixels.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       favicon
-      </td>
-      <td>     
-       This is favicon and the preferred image size is 40 x 40 pixels. 
-      </td>
-    </tr>
-    <tr>
-      <td>
-       footerLogo
-      </td>
-      <td>     
-       This is powered by logo and the preferred size is 100 x 25 pixels.
-       <br />
-       <br />
-       <b>Note:</b><br/>• All the branding variables are accepted as URL.<br/>• <b>Ex:</b> https://example.com/loginlogo.jpg <br/>• <b>Image type:</b> png, svg, jpg, jpeg.<br/>• If you want to use the custom branding, provide the value for all branding variables If all variable values are given, application will use the branding images, otherwise it will take the default logos. 
-      </td>
-    </tr>
-    <tr>
-      <td>
-       siteName
-      </td>
-      <td>
-      This is organization name.      
-      <br />
-       If no value is provided, the site will be deployed with the default name: <b>Bold BI Enterprise Dashboards</b>.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       siteIdentifier
-      </td>
-      <td>     
-       This is site identifier, and it will be the part of the application URL.
-      <br />
-      If no value is provided, the site will be deployed with the default identifier: <b>site1</b>.
-      </td>
-    </tr>
-</table>
-<br/>
-
-## Environment variables for configuring Storage in backend
-
-The following environment variables are optional. If not provided, Bold BI will use the default configured values.
-
-<br/>
-
-### OCI Storage Configuration
-
-To use OCI storage, set `ociStorage.enabled: true`.
-
-<table>
-    <tr>
-      <td>
-       <b>Name</b>
-      </td>
-      <td>
-       <b>Description</b>
-      </td>
-    </tr>
-    <tr>
-      <td>
-       ociStorage.enabled
-      </td>
-      <td>
-       Enable OCI storage backend. Set to <code>true</code> to use OCI storage.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       ociStorage.accessKey
-      </td>
-      <td>
-       OCI access key for authentication (e.g., your OCI user access key).
-      </td>
-    </tr>
-    <tr>
-      <td>
-       ociStorage.bucketName
-      </td>
-      <td>
-       Name of the OCI bucket to use for storage.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       ociStorage.namespace
-      </td>
-      <td>
-       OCI namespace (tenant OCID or namespace name).
-      </td>
-    </tr>
-    <tr>
-      <td>
-       ociStorage.region
-      </td>
-      <td>
-       OCI region where the bucket is located (e.g., us-ashburn-1).
-      </td>
-    </tr>
-    <tr>
-      <td>
-       ociStorage.rootFolderName
-      </td>
-      <td>
-       Root folder path within the bucket for storing data.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       ociStorage.secretKey
-      </td>
-      <td>
-       OCI secret key for authentication (e.g., your OCI user secret key).
-      </td>
-    </tr>
-    <tr>
-      <td>
-       ociStorage.storageType
-      </td>
-      <td>
-       Type of OCI storage. Default value is <code>4</code>.
-      </td>
-    </tr>
-</table>
-<br/>
-
-### S3 Storage Configuration
-
-To use Amazon S3 storage, set `s3Storage.enabled: true`.
-
-<table>
-    <tr>
-      <td>
-       <b>Name</b>
-      </td>
-      <td>
-       <b>Description</b>
-      </td>
-    </tr>
-    <tr>
-      <td>
-       s3Storage.enabled
-      </td>
-      <td>
-       Enable S3 storage backend. Set to <code>true</code> to use S3 storage.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       s3Storage.accessKey
-      </td>
-      <td>
-       AWS access key ID for authentication (e.g., your IAM user access key ID).
-      </td>
-    </tr>
-    <tr>
-      <td>
-       s3Storage.bucketName
-      </td>
-      <td>
-       Name of the S3 bucket to use for storage.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       s3Storage.region
-      </td>
-      <td>
-       AWS region where the bucket is located (e.g., us-east-1).
-      </td>
-    </tr>
-    <tr>
-      <td>
-       s3Storage.rootFolderName
-      </td>
-      <td>
-       Root folder path within the bucket for storing data.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       s3Storage.secretKey
-      </td>
-      <td>
-       AWS secret access key for authentication (e.g., your IAM user secret access key).
-      </td>
-    </tr>
-    <tr>
-      <td>
-       s3Storage.storageType
-      </td>
-      <td>
-       Type of S3 storage. Default value is <code>3</code>.
-      </td>
-    </tr>
-</table>
-<br/>
-
-### Azure Blob Storage Configuration
-
-To use Azure Blob storage, set `azureStorage.enabled: true`.
-
-<table>
-    <tr>
-      <td>
-       <b>Name</b>
-      </td>
-      <td>
-       <b>Description</b>
-      </td>
-    </tr>
-    <tr>
-      <td>
-       azureStorage.enabled
-      </td>
-      <td>
-       Enable Azure Blob storage backend. Set to <code>true</code> to use Azure Blob storage.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       azureStorage.accessKey
-      </td>
-      <td>
-       Azure Blob storage access key for authentication.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       azureStorage.accountName
-      </td>
-      <td>
-       Azure Blob storage account name.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       azureStorage.containerName
-      </td>
-      <td>
-       Name of the Azure Blob container to use for storage.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       azureStorage.connectionType
-      </td>
-      <td>
-       Azure Blob connection type (e.g., DefaultEndpointsProtocol).
-      </td>
-    </tr>
-    <tr>
-      <td>
-       azureStorage.storageUri
-      </td>
-      <td>
-       Azure Blob storage URI endpoint.
-      </td>
-    </tr>
-    <tr>
-      <td>
-       azureStorage.storageType
-      </td>
-      <td>
-       Type of Azure Blob storage. Default value is <code>1</code>.
-      </td>
-    </tr>
-</table>
-<br/>
-
-
-Run the following command to delpoy Bold BI in your cluster.
+If you see an error like this:
 
 ```console
-kubectl create namespace [namespace-name]
-
-helm install [RELEASE_NAME] boldbi/boldbi -f [Crafted values.yaml file]  -n [namespace-name]
-
-```
-Ex:  `helm install boldbi boldbi/boldbi -f my-values.yaml -n bold-services`
-
-_See [helm install](https://helm.sh/docs/helm/helm_install/) for command documentation._
-
-## Upgrade
-
-- Run the following command to get the latest version of Bold BI helm chart.
-
-  ```console
-  helm repo update
-  ```
-
-- Create a new YAML file or update the existing one with changes such as a new image tag, environment variables, and other configuration details. Uncomment the lines by removing the # symbols and update the image tag as shown below. While upgrading, use the same YAML file that was used during installation.
-  
-  [boldbi/values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/main/helm/boldbi/values.yaml)
-
-  ```console
-     image:
-       repo: syncfusion
-       # Overrides the image tag whose default is the chart appVersion.
-       tag: 17.3.14
-       pullPolicy: IfNotPresent
-     imagePullSecrets: []
-  ```
-
-- Run the below command to apply changes in your Bold BI release or upgrading Bold BI to latest version.
-
-  ```console
-  helm upgrade [RELEASE_NAME] boldbi/boldbi -f [Crafted values.yaml file] -n [namespace-name]
-  ```
-
-  Ex:  `helm upgrade boldbi boldbi/boldbi -f my-values.yaml -n bold-services`
-
-**Troubleshooting: repo 404 when running `helm repo update`**
-
-If you see an error like:
-
-```
-Hang tight while we grab the latest from your chart repositories...
 ...Unable to get an update from the "boldbi" chart repository (https://boldbi.github.io/boldbi-kubernetes):
         failed to fetch https://boldbi.github.io/boldbi-kubernetes/index.yaml : 404 Not Found
 ```
 
-remove and re-add the repository (this fixes a stale/incorrect repo entry), then update:
+the repository was added with an old URL. Remove it and add it again:
 
-```console
+```sh
 helm repo remove boldbi
 helm repo add boldbi https://boldbi.github.io/boldbi-server-in-kubernetes
 helm repo update
 ```
 
-After this, retry the upgrade command shown above.
+</details>
 
-## Uninstall Chart
+## Step 2: Prepare your values.yaml
 
-```console
-helm uninstall [RELEASE_NAME] -n [namespace-name]
+All of your settings go into one `values.yaml` file. Download the starter file for your cluster and save it as, for example, `my-values.yaml`:
+
+| Cluster | Starter values file |
+| --- | --- |
+| Amazon EKS | [eks-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/eks-values.yaml) |
+| Amazon EKS with an Application Load Balancer | [eks-alb-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/eks-alb-values.yaml) |
+| Azure AKS | [aks-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/aks-values.yaml) |
+| Oracle OKE | [oke-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/oke-values.yaml) |
+| Google GKE | [gke-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/gke-values.yaml) |
+| Alibaba ACK | [ack-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/ack-values.yaml) |
+| On-premises | [onpremise-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/onpremise-values.yaml) |
+
+Then set the **required** values:
+
+| Value | Description | Example |
+| --- | --- | --- |
+| `appBaseUrl` | The URL that users will use to open Bold BI, including `http://` or `https://`. | `https://bi.example.com` |
+| `clusterProvider` | Your cluster type. It is already set in the starter file. Supported values: `eks`, `aks`, `oke`, `gke`, `ack`, `onpremise`. | `eks` |
+| `loadBalancer.type` | Your ingress controller. Supported values: `traefik` (default), `nginx`, `istio`, `kong`, `alb`, `azure-alb`, `nlb`. | `traefik` |
+| **Storage** | Object storage **or** a Persistent Volume. See [Step 3](#step-3-configure-storage). | |
+
+All other settings are optional. See the [Configuration reference](#configuration-reference).
+
+> **Security tip:** `values.yaml` can contain passwords, license keys, and storage credentials. Store it securely and do not commit it to source control.
+
+## Step 3: Configure storage
+
+Bold BI stores its application data (`app_data`) in shared storage. Configure **one** of the following options.
+
+| Cluster | Option A: Object storage (recommended) | Option B: File storage |
+| --- | --- | --- |
+| Amazon EKS | `s3Storage` (Amazon S3) | `persistentVolume.eks` (Amazon EFS) |
+| Azure AKS | `azureStorage` (Azure Blob Storage) | `persistentVolume.aks` (Azure Files NFS or SMB) |
+| Oracle OKE | `ociStorage` (OCI Object Storage) | `persistentVolume.oke` (OCI File Storage or Block Volume) |
+| Google GKE | Not supported | `persistentVolume.gke` (GCP Filestore) |
+| Alibaba ACK | Not supported | `persistentVolume.ack` (Alibaba NAS) |
+| On-premises | Not supported | `persistentVolume.onpremise` (NFS or RWX volume) |
+
+### Option A: Object storage (EKS, AKS, OKE)
+
+1. Create the bucket or container and its credentials as described in the [Storage Configuration Guide](../docs/storage.md#option-a-object-storage).
+2. In `my-values.yaml`, set `enabled: true` in the block for your provider and fill in the values.
+3. Leave the `persistentVolume` fields for your provider **empty**. If a PV field has a value, the chart also creates and mounts a Persistent Volume.
+
+Example for Amazon EKS with S3:
+
+```yaml
+clusterProvider: eks
+
+persistentVolume:
+  eks:
+    efsFileSystemId: ''     # Leave empty when using S3
+
+s3Storage:
+  enabled: true
+  accessKey: "<access-key-id>"
+  secretKey: "<secret-access-key>"
+  bucketName: "boldbi-appdata"
+  region: "us-east-1"
+  rootFolderName: "boldbi"
+  storageType: 3
 ```
-Ex:  `helm uninstall boldbi -n bold-services`
 
-This removes all the Kubernetes components associated with the chart and deletes the release.
+For Azure Blob Storage and OCI Object Storage examples, see [Apply the object storage settings: Using Helm](../docs/storage.md#using-helm). For a description of every field, see [Storage parameters](#storage-parameters).
 
-_See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command documentation._
+### Option B: File storage
 
-## Application Startup
+1. Create the file share as described in [File storage](docs/pre-requisites.md#file-storage).
+2. In `my-values.yaml`, fill in the `persistentVolume` block for your provider. Leave `s3Storage`, `azureStorage`, and `ociStorage` set to `enabled: false`.
 
-Configure the Bold BI On-Premise application startup to use the application. Please refer the following link for more details on configuring the application startup.
-    
-https://help.boldbi.com/embedded-bi/application-startup
+Example for Google GKE:
 
-## Accessing Upgrade Center
+```yaml
+clusterProvider: gke
 
-If you have enabled the Upgrade Center service (`upgradeCenter.enabled: true`), you can access it using the following URL:
-
-```
-https://<your-domain>/upgrade-center
-```
-
-**Requirements:**
-- The Upgrade Center must be enabled in your values.yaml configuration
-- You must be logged in with root administrator credentials
-- The Bold BI application must be running and accessible
-- Proper network connectivity to the Upgrade Center ingress path
-
-**Disable Upgrade Center:**
-
-To disable the Upgrade Center service, set `upgradeCenter.enabled: false` in your values.yaml and run:
-
-```console
-helm upgrade [RELEASE_NAME] boldbi/boldbi -f [Crafted values.yaml file] -n [namespace-name]
+persistentVolume:
+  name: bold-fileserver
+  capacity: 3Gi
+  gke:
+    fileShareName: <file_share_name>
+    fileShareIp: <file_share_ip_address>
 ```
 
-This will remove the Upgrade Center deployment, service, and ingress routes from your cluster.
+For the settings for every provider, see [Persistent volume](docs/configuration.md#persistent-volume).
+
+## Step 4: (Optional) Configure automatic application startup
+
+If you fill in these values, Bold BI creates its database and administrator account automatically on first start. If you leave them empty, you will complete the [application startup](https://help.boldbi.com/embedded-bi/application-startup) in the browser instead.
+
+| Value | Description |
+| --- | --- |
+| `licenseKeyDetails.licenseKey` | Your Bold BI license key. |
+| `rootUserDetails.email` * | Email address of the first administrator. |
+| `rootUserDetails.password` * | Password of the first administrator. It must have at least 6 characters, including 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special character. |
+| `databaseServerDetails.dbType` * | Database type: `mssql` (SQL Server or Azure SQL Database), `postgresql`, `mysql` (MySQL or MariaDB), or `oracle`. |
+| `databaseServerDetails.dbHost` * | Database server name or address. |
+| `databaseServerDetails.dbPort` | Database port. Defaults: PostgreSQL `5432`, MySQL `3306`, Oracle `1521`. Not needed for SQL Server. |
+| `databaseServerDetails.dbUser` * | Database user name. See [required database permissions](https://help.boldbi.com/embedded-bi/faq/what-are-the-database-permissions-required-to-set-up-bold-bi-embedded/). |
+| `databaseServerDetails.dbPassword` * | Database user password. |
+| `databaseServerDetails.dbName` | Database name. If empty, Bold BI creates a database named `bold-services`. If you enter a name, the database must already exist. |
+| `databaseServerDetails.maintenanceDB` | PostgreSQL only. The maintenance database. Default: `postgres`. |
+| `databaseServerDetails.dbAdditionalParameters` | Extra connection string parameters, separated by semicolons (`;`). See the parameter references for [MySQL](https://dev.mysql.com/doc/connector-net/en/connector-net-8-0-connection-options.html), [PostgreSQL](https://www.npgsql.org/doc/connection-string-parameters.html), [SQL Server](https://docs.microsoft.com/en-us/dotnet/api/system.data.sqlclient.sqlconnection.connectionstring), and [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/odpnt/ConnectionConnectionString.html). |
+| `databaseServerDetails.dbSchema` | Database schema. Defaults: `dbo` for SQL Server and `public` for PostgreSQL. |
+
+\* Required for automatic startup.
+
+> If these secrets already exist in your cluster, set `existingSecret: true` in the matching block (`rootUserDetails`, `databaseServerDetails`, or `licenseKeyDetails`).
+
+## Step 5: Install Bold BI
+
+```sh
+helm install boldbi boldbi/boldbi -f my-values.yaml -n bold-services --create-namespace
+```
+
+| Placeholder | Meaning |
+| --- | --- |
+| `boldbi` | The release name. You will use it for upgrades. |
+| `my-values.yaml` | Your values file from Steps 2–4. |
+| `bold-services` | The namespace. It must match `namespace` in `values.yaml` (default `bold-services`). |
+
+See [helm install](https://helm.sh/docs/helm/helm_install/) for more options.
+
+## Step 6: Verify the deployment and open Bold BI
+
+1. Watch the pods until every pod shows `Running` and `READY` shows `1/1`. The first start can take several minutes.
+
+   ```sh
+   kubectl get pods -n bold-services -w
+   ```
+
+2. Open the `appBaseUrl` in a browser.
+3. If you skipped Step 4, complete the [application startup](https://help.boldbi.com/embedded-bi/application-startup).
+4. If you use object storage, open the bucket or container in your cloud console and confirm that Bold BI files appear in the root folder.
+
+**Troubleshooting**
+
+| Symptom | What to check |
+| --- | --- |
+| Pods stay in `Init` | `id-web` is not ready yet. Check its logs: `kubectl logs deployment/id-web-deployment -n bold-services`. |
+| `id-web` logs show `AccessDenied`, `403`, or `bucket not found` | The object storage credentials, bucket or container name, region, or permissions are incorrect. Fix `my-values.yaml` and run `helm upgrade`. |
+| Pods stay in `Pending` | If you use file storage, the Persistent Volume Claim is not bound. Run `kubectl get pvc -n bold-services`. |
+| The site does not open | Check that the DNS record points to the ingress address, that `appBaseUrl` matches the URL you open, and that `loadBalancer.type` matches your installed ingress controller. |
+
+## Upgrade
+
+1. Update the Helm repository:
+
+   ```sh
+   helm repo update
+   ```
+
+2. In the **same** values file that you used for installation, set the new image tag:
+
+   ```yaml
+   image:
+     repo: syncfusion
+     tag: 17.3.14
+     pullPolicy: IfNotPresent
+   ```
+
+   For the full list of values, see the chart's [values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/main/helm/boldbi/values.yaml).
+
+3. Run the upgrade:
+
+   ```sh
+   helm upgrade boldbi boldbi/boldbi -f my-values.yaml -n bold-services
+   ```
+
+You can use the same `helm upgrade` command to apply any other change to `my-values.yaml`.
+
+> **Moving from a Persistent Volume to object storage?** Follow the migration guide for [Amazon S3](../docs/FAQ/how-to-migrate-bold-bi-pv-to-s3-storage.md), [Azure Blob Storage](../docs/FAQ/how-to-migrate-bold-bi-pv-to-azure-blob-storage.md), or [OCI Object Storage](../docs/FAQ/how-to-migrate-bold-bi-pv-to-oci-storage.md). Do not just switch the values, because the existing data must be copied first.
+
+## Uninstall
+
+```sh
+helm uninstall boldbi -n bold-services
+```
+
+This removes all Kubernetes resources that the chart created. It does **not** delete the data in your object storage bucket, file share, or database.
+
+See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for more options.
+
+## Configuration reference
+
+### General parameters
+
+| Value | Description |
+| --- | --- |
+| `namespace` | Namespace for Bold BI resources. Default: `bold-services`. |
+| `appBaseUrl` * | Application URL, including `http://` or `https://`. To use HTTPS, see [SSL configuration](docs/configuration.md#ssl-configuration). |
+| `clusterProvider` | Cluster type: `eks`, `aks`, `oke`, `gke`, `ack`, or `onpremise`. |
+| `optionalLibs` | Comma-separated list of optional client libraries to install. Default: `mongodb,mysql,influxdb,snowflake,oracle,google,clickhouse`. See [Client libraries](docs/configuration.md#client-libraries). |
+| `persistentVolume` | File storage settings. Not needed when object storage is used. See [Persistent volume](docs/configuration.md#persistent-volume). |
+| `s3Storage`, `azureStorage`, `ociStorage` | Object storage settings. See [Storage parameters](#storage-parameters). |
+| `loadBalancer` | Ingress controller settings. See [Load balancing](docs/configuration.md#load-balancing). |
+| `subApplication` | Set `enabled: true` to host Bold BI under a subpath. Use `subPath` to set it. Default subpath: `boldservices`. |
+| `autoscaling` | Autoscaling is enabled by default. See [Auto scaling](docs/configuration.md#auto-scaling). |
+| `bingMapWidget` | Enables the Bing Maps widget. See [Bing Map widget](docs/configuration.md#bing-map-widget). |
+| `localization.customLocalePath` | Path to a custom localization resource file that contains translated UI text. |
+| `customSizePdfExport.enable` | Set to `true` to use a custom page size for A4 PDF export. Default: `false`. |
+| `browserTimeZone.enable` | Set to `true` to use the browser time zone. Default: `false`. |
+| `useSiteIdentifier.enable` | Default: `true`. Sites are reached at `https://example.com/bi/site/<site_identifier>`. Set to `false` to remove the site identifier; each site then needs its own domain. |
+| `queryMetricsInDebugFiles` | Set to `true` to write query metrics to debug files. Default: `false`. |
+| `queryMetricsWithQueryInDebugFiles` | Set to `true` to write queries and query metrics to debug files. Default: `false`. |
+| `azureApplicationInsights.connectionString` | Connection string for Azure Application Insights, to monitor performance and detect issues. |
+| `tolerationEnable`, `tolerations` | Set `tolerationEnable: true` to let pods run on nodes with matching [taints](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/). Each toleration has `key`, `operator` (`Equal` or `Exists`), `value`, and `effect` (`NoSchedule` or `NoExecute`). |
+| `nodeAffinityEnable`, `nodeAffinity` | Set `nodeAffinityEnable: true` to run pods only on nodes with matching labels. Each rule has `key`, `operator` (`In` or `NotIn`), and `value`. See [Node affinity](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#affinity-and-anti-affinity). |
+| `podAffinityEnable` | Set to `true` to schedule Bold BI pods together on the same nodes. See [Pod affinity](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#inter-pod-affinity-and-anti-affinity). |
+| `podAntiAffinityEnable` | Set to `true` to spread Bold BI pods across nodes for higher availability. |
+| `upgradeCenter.enabled` | Set to `true` to deploy the Upgrade Center. Default: `false`. See [Upgrade Center parameters](#upgrade-center-parameters). |
+
+\* Required.
+
+### Storage parameters
+
+Configure **one** provider and set its `enabled` value to `true`. Do not change `storageType`.
+
+#### Amazon S3 (`s3Storage`)
+
+| Value | Description |
+| --- | --- |
+| `s3Storage.enabled` | Set to `true` to use Amazon S3. |
+| `s3Storage.accessKey` | IAM access key ID. |
+| `s3Storage.secretKey` | IAM secret access key. |
+| `s3Storage.bucketName` | S3 bucket name. |
+| `s3Storage.region` | Bucket region, for example `us-east-1`. |
+| `s3Storage.rootFolderName` | Folder in the bucket where Bold BI stores its data, for example `boldbi`. |
+| `s3Storage.storageType` | Fixed value `3`. |
+
+#### Azure Blob Storage (`azureStorage`)
+
+| Value | Description |
+| --- | --- |
+| `azureStorage.enabled` | Set to `true` to use Azure Blob Storage. |
+| `azureStorage.accountName` | Storage account name. |
+| `azureStorage.accessKey` | Storage account access key. |
+| `azureStorage.containerName` | Blob container name. |
+| `azureStorage.connectionType` | Authentication method, for example `default` (account name and key) or `managedidentity`. |
+| `azureStorage.storageUri` | Blob service endpoint, for example `https://<account>.blob.core.windows.net`. Required for managed identity. |
+| `azureStorage.storageType` | Fixed value `1`. |
+
+#### OCI Object Storage (`ociStorage`)
+
+| Value | Description |
+| --- | --- |
+| `ociStorage.enabled` | Set to `true` to use OCI Object Storage. |
+| `ociStorage.accessKey` | Customer Secret Key access key. |
+| `ociStorage.secretKey` | Customer Secret Key secret. |
+| `ociStorage.bucketName` | Bucket name. |
+| `ociStorage.namespace` | Object Storage namespace of your tenancy. |
+| `ociStorage.region` | Bucket region, for example `us-ashburn-1`. |
+| `ociStorage.rootFolderName` | Folder in the bucket where Bold BI stores its data, for example `boldbi`. |
+| `ociStorage.storageType` | Fixed value `4`. |
+
+For step-by-step instructions to create the bucket and credentials, see the [Storage Configuration Guide](../docs/storage.md).
+
+### Branding parameters
+
+These values are optional. If they are not set, the default Bold BI branding is used.
+
+| Value | Description |
+| --- | --- |
+| `brandingDetails.mainLogo` | Header logo. Preferred size: 40 × 40 pixels. |
+| `brandingDetails.loginLogo` | Login page logo. Preferred size: 200 × 40 pixels. |
+| `brandingDetails.emailLogo` | Email logo. Preferred size: 200 × 40 pixels. |
+| `brandingDetails.favicon` | Favicon. Preferred size: 40 × 40 pixels. |
+| `brandingDetails.footerLogo` | "Powered by" logo. Preferred size: 100 × 25 pixels. |
+| `brandingDetails.siteName` | Organization name. Default: **Bold BI Enterprise Dashboards**. |
+| `brandingDetails.siteIdentifier` | Site identifier that appears in the application URL. Default: `site1`. |
+
+Enter each logo as a URL (for example `https://example.com/loginlogo.png`) in PNG, SVG, JPG, or JPEG format. To use custom branding, set **all** logo values; if any logo is missing, the default logos are used.
+
+### Upgrade Center parameters
+
+| Value | Description |
+| --- | --- |
+| `upgradeCenter.enabled` | Set to `true` to deploy the Upgrade Center. Default: `false`. |
+| `upgradeCenter.resources.requests.cpu` | CPU request. Default: `250m`. |
+| `upgradeCenter.resources.requests.memory` | Memory request. Default: `512Mi`. |
+| `upgradeCenter.resources.limits.cpu` | CPU limit. Default: `1`. |
+| `upgradeCenter.resources.limits.memory` | Memory limit. Default: `1536Mi`. |
+| `upgradeCenter.secret.adminUsername` | Administrator user name for the Upgrade Center. Optional if `rootUserDetails.email` is set. |
+| `upgradeCenter.secret.adminPassword` | Administrator password for the Upgrade Center. Optional if `rootUserDetails.password` is set. |
+
+> **StorageClass requirement:** The Upgrade Center creates a temporary volume for validation. The cluster must have a working default StorageClass with its CSI driver installed; otherwise the validation pod stays in `Pending`. This applies even when Bold BI itself uses object storage.
+
+For all options, see the [Upgrade Center configuration guide](../docs/upgrade-center-deployment.md#deploy-upgrade-center-using-helm).
+
+#### Open the Upgrade Center
+
+When `upgradeCenter.enabled` is `true`, open `https://<your-domain>/upgrade-center` and sign in with the root administrator account.
+
+To remove the Upgrade Center, set `upgradeCenter.enabled: false` and run `helm upgrade` again.
+
+## Application startup
+
+After deployment, open Bold BI in the browser and complete the [application startup](https://help.boldbi.com/embedded-bi/application-startup) if it was not configured automatically.

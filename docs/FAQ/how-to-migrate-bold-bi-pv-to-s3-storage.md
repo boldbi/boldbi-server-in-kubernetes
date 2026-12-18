@@ -1,118 +1,137 @@
-# Bold BI PV to AWS S3 Storage Migration on Kubernetes
+# Migrate Bold BI from a Persistent Volume to Amazon S3
 
-This document describes the steps to migrate Bold BI application data from a Persistent Volume (PV) to **AWS S3 Storage** on a Kubernetes cluster.
+This guide explains how to move the Bold BI application data (`app_data`) from a Persistent Volume (PV) to **Amazon S3** in a Helm-based deployment on Amazon EKS. After the migration, Bold BI no longer needs a file share.
 
----
+## Overview
 
-## 1. Update the Bold BI Helm Repository
-Use the following commands to update the Bold BI Helm repository:
+The migration has three stages:
+
+1. **Connect Bold BI to Amazon S3** while the Persistent Volume is still attached.
+2. **Copy the data** from the Persistent Volume to Amazon S3 with the Bold BI migration utility.
+3. **Remove the Persistent Volume** settings and upgrade again.
+
+## Before you begin
+
+* **Back up your data.** Take a snapshot or backup of the file share and of the Bold BI database.
+* **Plan a maintenance window.** Some Bold BI services are unavailable during the migration.
+* **Create the Amazon S3 bucket or container and credentials** as described in the [Storage Configuration Guide](../storage.md#amazon-s3-eks).
+* **Have your Helm release name and the values file** that you used for installation (for example `boldbi` and `my-values.yaml`).
+
+## Step 1: Update the Bold BI Helm repository
 
 ```sh
 helm repo update
 ```
-**Troubleshooting: repo 404 when running `helm repo update`**
 
-If you see an error like:
+If you see `404 Not Found` for `https://boldbi.github.io/boldbi-kubernetes`, the repository was added with an old URL. Add it again:
 
-```
-Hang tight while we grab the latest from your chart repositories...
-...Unable to get an update from the "boldbi" chart repository (https://boldbi.github.io/boldbi-kubernetes):
-        failed to fetch https://boldbi.github.io/boldbi-kubernetes/index.yaml : 404 Not Found
-```
-
-remove and re-add the repository (this fixes a stale/incorrect repo entry), then update:
-
-```console
+```sh
 helm repo remove boldbi
 helm repo add boldbi https://boldbi.github.io/boldbi-server-in-kubernetes
 helm repo update
 ```
 
-## 2. Update Image Repository and Tag
-If using an existing `values.yaml` file, update the image repository and tag with the latest values provided.
+## Step 2: Update the image version
 
-- **Image Repo:** syncfusion
-- **Image Tag:** 17.3.14
+In `my-values.yaml`, set the image repository and tag to the latest version:
 
-## 3. Update Logging Configuration
-Inside your `values.yaml`, update logging settings:
+```yaml
+image:
+  repo: syncfusion
+  tag: 17.3.14
+```
+
+## Step 3: Send logs to the console
+
+Set the logging output to `console` so that logs stay available through `kubectl logs` after the Persistent Volume is removed:
 
 ```yaml
 logging:
-  level: "both"   # info | error | both
-  output: "console"  # console | file | both
+  level: "both"        # info | error | both
+  output: "console"    # console | file | both
 ```
 
-## 4. Configure AWS S3 Storage Details
-Update your AWS s3 Storage configuration values in the `values.yaml` file.
+## Step 4: Add the Amazon S3 settings
+
+Add the Amazon S3 settings to `my-values.yaml`. **Keep your existing `persistentVolume` settings for now.** The migration utility reads the data from the Persistent Volume in Step 7.
 
 ```yaml
-# For Amazon S3 Bucket configuration, set enabled as true.
 s3Storage:
-  # Enable S3 storage backend (required: set to true to use S3)
-  enabled: false
-  # AWS access key ID for authentication (e.g., your IAM user access key ID)
-  accessKey: 
-  # Name of the S3 bucket to use for storage
-  bucketName: 
-  # AWS region where the bucket is located (e.g., us-east-1)
-  region: 
-  # Root folder path within the bucket for storing data
-  rootFolderName:
-  # AWS secret access key for authentication (e.g., your IAM user secret access key)
-  secretKey: 
-  # Type of S3 storage
-  storageType: 3
+  enabled: true                       # Must be true
+  accessKey: "<access-key-id>"
+  secretKey: "<secret-access-key>"
+  bucketName: "boldbi-appdata"
+  region: "us-east-1"
+  rootFolderName: "boldbi"
+  storageType: 3                      # Do not change
 ```
 
-![oci_value](images/s3-storage-value.png)
+![S3 storage values](images/s3-storage-value.png)
 
-## 5. Upgrade the Bold BI Deployment
-Run the following command to upgrade Bold BI using the updated `values.yaml` file:
+For a description of each value, see the [Storage Configuration Guide](../storage.md#amazon-s3-eks).
+
+## Step 5: Upgrade the deployment
 
 ```sh
-helm upgrade boldbi boldbi/boldbi -f <my-values.yaml> -n bold-services
+helm upgrade boldbi boldbi/boldbi -f my-values.yaml -n bold-services
 ```
-`Note:` After upgrading Bold BI with AWS S3 storage values using the Helm chart, the bi-web and bi-api services may temporarily become unavailable. This is expected behavior; you can proceed with the next step.
 
-## 6. Access the idp-web Pod
-Verify pods are running and open a shell into the **idp-web** pod:
+> **Note:** After this upgrade, the `bi-web` and `bi-api` services might be temporarily unavailable. This is expected. Continue to the next step.
 
-```sh
-kubectl get pods -n bold-services
-kubectl exec -it <idp-web-pod-name> -n bold-services -- bash
-```
-![pod_status_oci](images/pod_status_oci.png)
-![pod_exec](images/pod_exec.png)
+## Step 6: Open a shell in the id-web pod
 
-## 7. Run the Migration Utility
-Inside the pod, navigate and execute migration command:
+1. Check that the pods are running:
+
+   ```sh
+   kubectl get pods -n bold-services
+   ```
+
+   ![Pod status](images/pod_status_oci.png)
+
+2. Open a shell in the `id-web` pod:
+
+   ```sh
+   kubectl exec -it deployment/id-web-deployment -n bold-services -- bash
+   ```
+
+   ![Pod exec](images/pod_exec.png)
+
+## Step 7: Run the migration utility
+
+Inside the pod, run:
 
 ```sh
 cd /application/utilities/adminutils
 dotnet Syncfusion.Server.Commands.Utility.dll migrate storage local-to-s3
 ```
 
-![pod_exec](images/aws-s3-utility.png)
+![Migration utility](images/aws-s3-utility.png)
 
-Wait until the migration completes successfully.
+Wait until the utility reports that the migration completed successfully, and then type `exit` to leave the pod.
 
-## 8. Remove PV Configuration and Upgrade Again
+## Step 8: Remove the Persistent Volume settings and upgrade again
 
-- After migration from Persistent Volumes to AWS s3 Storage, remove all Persistent Volume (PV) configurations value from `values.yaml`
-  
-  ![oci_remove_pv](images/remove_pv.png)
+1. In `my-values.yaml`, remove or clear all `persistentVolume` settings for your provider.
 
-- Upgrade again:
+   ![Remove PV settings](images/remove_pv.png)
 
-```sh
-helm upgrade boldbi boldbi/kc281670 -f <my-values.yaml> -n bold-services
-```
+2. Upgrade again:
 
-## 9. Verify the Application
-Once all pods are running, open the Bold BI application using the configured base URL.
+   ```sh
+   helm upgrade boldbi boldbi/boldbi -f my-values.yaml -n bold-services
+   ```
 
-![pod_status_without_pv](images/pod_status_without_pv.png)
+## Step 9: Verify the migration
 
-Migration is now complete, and Bold BI is fully running on **AWS S3 Object Storage**.
+1. Wait until all pods are `Running`:
 
+   ```sh
+   kubectl get pods -n bold-services
+   ```
+
+   ![Pod status without PV](images/pod_status_without_pv.png)
+
+2. Open Bold BI with your application URL, sign in, and check that your dashboards, data sources, and settings are present.
+3. In the cloud console, check that the Bold BI files are in the root folder of your Amazon S3 bucket or container.
+
+The migration is complete, and Bold BI now runs on **Amazon S3**. Keep the old file share and its backup until you have confirmed that everything works, and then delete them to stop paying for them.

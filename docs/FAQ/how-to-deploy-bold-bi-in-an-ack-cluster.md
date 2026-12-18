@@ -19,7 +19,7 @@ The following steps will guide you through the process of deploying Bold BI usin
 The following requirements are necessary to deploy the Bold BI solution using Kubectl:
 
 * [Install Kubectl](https://kubernetes.io/docs/tasks/tools/#kubectl): Make sure you install kubectl on your local machine to facilitate the deployment process.
-* [NAS File System](../pre-requisites.md#ack-file-sotrage): Set up a NAS file system to store the required data for Bold BI.
+* [NAS File System](../pre-requisites.md#ack-file-storage): Set up a NAS file system to store the required data for Bold BI.
 * [Create and connect a ACK cluster](../pre-requisites.md#ack-cluster): Create and connect an ACK cluster in Alibaba Cloud that will host the Bold BI deployment.
 * Load Balancing- [Nginx](https://kubernetes.github.io/ingress-nginx/deploy/) : By default, an Alibaba Cloud Kubernetes (ACK) cluster has Nginx already installed in the kube-system namespace, so there is no need to install it manually. The Nginx Ingress Controller is available and can be utilized to enable load balancing for your Bold BI deployment.
 
@@ -113,7 +113,7 @@ The following steps will guide you through the process of deploying Bold BI usin
 ## Deployment prerequisites
 
 * [Install Helm](https://helm.sh/docs/intro/install/): Make sure you have Helm installed on your local machine to facilitate the deployment process.
-* [NAS File System](../pre-requisites.md#ack-file-sotrage): Set up a NAS file system to store the required data for Bold BI.
+* [NAS File System](../pre-requisites.md#ack-file-storage): Set up a NAS file system to store the required data for Bold BI.
 * [Create and connect a ACK cluster](../pre-requisites.md#ack-cluster): Create and connect an ACK cluster in Alibaba Cloud that will host the Bold BI deployment.
 * Load Balancing- [Nginx](https://kubernetes.github.io/ingress-nginx/deploy/) : By default, an Alibaba Cloud Kubernetes (ACK) cluster has Nginx already installed in the kube-system namespace, so there is no need to manually install it. The Nginx Ingress Controller is available and can be utilized to enable load balancing for your Bold BI deployment.
 

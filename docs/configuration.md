@@ -26,6 +26,8 @@ clusterProvider: ''
 
 ## Persistent Volume
 
+> **Using object storage?** On Amazon EKS, Azure AKS, and Oracle OKE, object storage (Amazon S3, Azure Blob Storage, or OCI Object Storage) is recommended instead of a Persistent Volume. If you use object storage, leave the `persistentVolume` fields for your provider empty and skip this section. See the [Storage Configuration Guide](storage.md).
+
 ### Name
 
 Persistent volumes were global resources. So if you have already installed Bold BI in your cluster, then the previous persistent volume name will conflict with the current installation. To avoid conflicts with previous Bold BI persistent volumes, change this name.
