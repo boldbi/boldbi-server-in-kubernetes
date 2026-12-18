@@ -12,9 +12,11 @@ Read the optional client library license agreement from the following link.
 
 [Consent to deploy client libraries](../docs/consent-to-deploy-client-libraries.md)
 
-If you wish to inlcude only specific client libraries note the optional client libraries from the above link as comma separated names in your values.yaml file.
+If you wish to include only specific client libraries note the optional client libraries from the above link as comma separated names in your values.yaml file.
 
 ## Persistent Volume
+
+> **Using object storage?** On Amazon EKS, Azure AKS, and Oracle OKE, object storage (Amazon S3, Azure Blob Storage, or OCI Object Storage) is recommended instead of a Persistent Volume. If you use object storage, leave the `persistentVolume` fields for your provider empty and skip this section. See the [Storage Configuration Guide](../../docs/storage.md).
 
 ### Name
 

@@ -6,7 +6,7 @@ This chart installs both [Bold BI](https://www.boldbi.com/) and [Bold Reports](h
 
 * [Install Helm](https://helm.sh/docs/intro/install/) to deploy Bold BI using Helm.
 * [File Storage](/helm/docs/pre-requisites.md#file-storage)
-* [Create and connect a cluster](/helm/docs/pre-requisites.md#create-a-cluster)
+* [Create and connect a cluster](/helm/docs/pre-requisites.md#create-and-connect-to-a-cluster)
 * [Load Balancing](/helm/docs/pre-requisites.md#load-balancing)
 
 > **Note:** Note the [Ingress IP address](/helm/docs/pre-requisites.md#get-ingress-ip) to use it while crafting values.yaml when installing Bold BI with helm chart.

@@ -1,117 +1,137 @@
-# Bold BI PV to Azure Blob Storage Migration on Kubernetes
+# Migrate Bold BI from a Persistent Volume to Azure Blob Storage
 
-This document describes the steps to migrate Bold BI application data from a Persistent Volume (PV) to **Azure Blob Storage** on a Kubernetes cluster.
+This guide explains how to move the Bold BI application data (`app_data`) from a Persistent Volume (PV) to **Azure Blob Storage** in a Helm-based deployment on Azure AKS. After the migration, Bold BI no longer needs a file share.
 
----
+## Overview
 
-## 1. Update the Bold BI Helm Repository
-Use the following commands to update the Bold BI Helm repository:
+The migration has three stages:
+
+1. **Connect Bold BI to Azure Blob Storage** while the Persistent Volume is still attached.
+2. **Copy the data** from the Persistent Volume to Azure Blob Storage with the Bold BI migration utility.
+3. **Remove the Persistent Volume** settings and upgrade again.
+
+## Before you begin
+
+* **Back up your data.** Take a snapshot or backup of the file share and of the Bold BI database.
+* **Plan a maintenance window.** Some Bold BI services are unavailable during the migration.
+* **Create the Azure Blob Storage bucket or container and credentials** as described in the [Storage Configuration Guide](../storage.md#azure-blob-storage-aks).
+* **Have your Helm release name and the values file** that you used for installation (for example `boldbi` and `my-values.yaml`).
+
+## Step 1: Update the Bold BI Helm repository
 
 ```sh
 helm repo update
 ```
-**Troubleshooting: repo 404 when running `helm repo update`**
 
-If you see an error like:
+If you see `404 Not Found` for `https://boldbi.github.io/boldbi-kubernetes`, the repository was added with an old URL. Add it again:
 
-```
-Hang tight while we grab the latest from your chart repositories...
-...Unable to get an update from the "boldbi" chart repository (https://boldbi.github.io/boldbi-kubernetes):
-        failed to fetch https://boldbi.github.io/boldbi-kubernetes/index.yaml : 404 Not Found
-```
-
-remove and re-add the repository (this fixes a stale/incorrect repo entry), then update:
-
-```console
+```sh
 helm repo remove boldbi
 helm repo add boldbi https://boldbi.github.io/boldbi-server-in-kubernetes
 helm repo update
 ```
 
-## 2. Update Image Repository and Tag
-If using an existing `values.yaml` file, update the image repository and tag with the latest values provided.
+## Step 2: Update the image version
 
-- **Image Repo:** syncfusion
-- **Image Tag:** 17.3.14
+In `my-values.yaml`, set the image repository and tag to the latest version:
 
-## 3. Update Logging Configuration
-Inside your `values.yaml`, update logging settings:
+```yaml
+image:
+  repo: syncfusion
+  tag: 17.3.14
+```
+
+## Step 3: Send logs to the console
+
+Set the logging output to `console` so that logs stay available through `kubectl logs` after the Persistent Volume is removed:
 
 ```yaml
 logging:
-  level: "both"   # info | error | both
-  output: "console"  # console | file | both
+  level: "both"        # info | error | both
+  output: "console"    # console | file | both
 ```
 
-## 4. Configure Azure Blob Storage Details
-Update your Azure Blob Storage configuration values in the `values.yaml` file.
+## Step 4: Add the Azure Blob Storage settings
+
+Add the Azure Blob Storage settings to `my-values.yaml`. **Keep your existing `persistentVolume` settings for now.** The migration utility reads the data from the Persistent Volume in Step 7.
 
 ```yaml
 azureStorage:
-  # Enable Azure Blob storage backend (required: set to true to use Azure)
-  enabled: false
-  # Azure Blob access key for authentication
-  accessKey: 
-  # Azure Blob account name
-  accountName: 
-  # Name of the Azure Blob container to use for storage
-  containerName: 
-  # Azure Blob connection type (e.g., default, managedidentity)
-  connectionType: 
-  # Azure Blob storage URI (e.g., for managed identity authentication)
-  storageUri: 
-  # Type of Azure storage (set to 1 for Azure Blob)
-  storageType: 1
+  enabled: true                       # Must be true
+  accountName: "boldbistorage"
+  accessKey: "<access-key>"
+  containerName: "boldbi-appdata"
+  connectionType: "default"
+  storageUri: "https://boldbistorage.blob.core.windows.net"
+  storageType: 1                      # Do not change
 ```
 
-![oci_value](images/azure_blob_storage_value.png)
+![Azure Blob storage values](images/azure_blob_storage_value.png)
 
-## 5. Upgrade the Bold BI Deployment
-Run the following command to upgrade Bold BI using the updated `values.yaml` file:
+For a description of each value, see the [Storage Configuration Guide](../storage.md#azure-blob-storage-aks).
+
+## Step 5: Upgrade the deployment
 
 ```sh
-helm upgrade boldbi boldbi/boldbi -f <my-values.yaml> -n bold-services
+helm upgrade boldbi boldbi/boldbi -f my-values.yaml -n bold-services
 ```
-`Note:` After upgrading Bold BI with Azure Blob storage values using the Helm chart, the bi-web and bi-api services may temporarily become unavailable. This is expected behavior; you can proceed with the next step.
 
-## 6. Access the idp-web Pod
-Verify pods are running and open a shell into the **idp-web** pod:
+> **Note:** After this upgrade, the `bi-web` and `bi-api` services might be temporarily unavailable. This is expected. Continue to the next step.
 
-```sh
-kubectl get pods -n bold-services
-kubectl exec -it <idp-web-pod-name> -n bold-services -- bash
-```
-![pod_status_oci](images/pod_status_oci.png)
-![pod_exec](images/pod_exec.png)
+## Step 6: Open a shell in the id-web pod
 
-## 7. Run the Migration Utility
-Inside the pod, navigate and execute migration command:
+1. Check that the pods are running:
+
+   ```sh
+   kubectl get pods -n bold-services
+   ```
+
+   ![Pod status](images/pod_status_oci.png)
+
+2. Open a shell in the `id-web` pod:
+
+   ```sh
+   kubectl exec -it deployment/id-web-deployment -n bold-services -- bash
+   ```
+
+   ![Pod exec](images/pod_exec.png)
+
+## Step 7: Run the migration utility
+
+Inside the pod, run:
 
 ```sh
 cd /application/utilities/adminutils
 dotnet Syncfusion.Server.Commands.Utility.dll migrate storage pv-to-azureblob
 ```
 
-![pod_exec](images/azure_blob_utility.png)
+![Migration utility](images/azure_blob_utility.png)
 
-Wait until the migration completes successfully.
+Wait until the utility reports that the migration completed successfully, and then type `exit` to leave the pod.
 
-## 8. Remove PV Configuration and Upgrade Again
+## Step 8: Remove the Persistent Volume settings and upgrade again
 
-- After migration from Persistent Volumes to Azure Blob Storage, remove all Persistent Volume (PV) configurations value from `values.yaml`
-  
-  ![oci_remove_pv](images/remove_pv.png)
+1. In `my-values.yaml`, remove or clear all `persistentVolume` settings for your provider.
 
-- Upgrade again:
+   ![Remove PV settings](images/remove_pv.png)
 
-```sh
-helm upgrade boldbi boldbi/kc281670 -f <my-values.yaml> -n bold-services
-```
+2. Upgrade again:
 
-## 9. Verify the Application
-Once all pods are running, open the Bold BI application using the configured base URL.
+   ```sh
+   helm upgrade boldbi boldbi/boldbi -f my-values.yaml -n bold-services
+   ```
 
-![pod_status_without_pv](images/pod_status_without_pv.png)
+## Step 9: Verify the migration
 
-Migration is now complete, and Bold BI is fully running on **Azure Blob Object Storage**.
+1. Wait until all pods are `Running`:
 
+   ```sh
+   kubectl get pods -n bold-services
+   ```
+
+   ![Pod status without PV](images/pod_status_without_pv.png)
+
+2. Open Bold BI with your application URL, sign in, and check that your dashboards, data sources, and settings are present.
+3. In the cloud console, check that the Bold BI files are in the root folder of your Azure Blob Storage bucket or container.
+
+The migration is complete, and Bold BI now runs on **Azure Blob Storage**. Keep the old file share and its backup until you have confirmed that everything works, and then delete them to stop paying for them.

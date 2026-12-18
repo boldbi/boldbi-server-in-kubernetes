@@ -20,7 +20,7 @@ The following requirements are necessary to deploy the Bold BI solution using ku
 
 * [Install Kubectl](https://kubernetes.io/docs/tasks/tools/#kubectl) to deploy Bold BI using kubectl.
 * [File Storage](pre-requisites.md#file-storage)
-* [Create and connect a cluster](pre-requisites.md#create-a-cluster)
+* [Create and connect a cluster](pre-requisites.md#create-and-connect-to-a-cluster)
 * Load Balancing- [Nginx](https://kubernetes.github.io/ingress-nginx/deploy/)
 
 ## Steps for Bold BI auto deployment using kubectl.
@@ -1009,7 +1009,7 @@ This chart installs [Bold BI](https://www.boldbi.com/) on Kubernetes. You can cr
 
 * [Install Helm](https://helm.sh/docs/intro/install/) to deploy Bold BI using Helm.
 * [File Storage](../docs/pre-requisites.md#file-storage)
-* [Create and connect a cluster](../docs/pre-requisites.md#create-a-cluster)
+* [Create and connect a cluster](../docs/pre-requisites.md#create-and-connect-to-a-cluster)
 * [Load Balancing](../docs/pre-requisites.md#load-balancing)
 
 **Note:** Note the [Ingress IP address](docs/pre-requisites.md#get-ingress-ip) and map it with a DNS to craft values.yaml when installing Bold BI with helm chart.
