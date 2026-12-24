@@ -167,9 +167,9 @@ Bold BI connects to OCI Object Storage through its Amazon S3 Compatibility API, 
 
    | Provider | Secret file |
    | --- | --- |
-   | Amazon S3 | [aws_s3_storage_secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/aws_s3_storage_secret.yaml) |
-   | Azure Blob Storage | [azure_blob_storage_secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/azure_blob_storage_secret.yaml) |
-   | OCI Object Storage | [oci_storage_secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/oci_storage_secret.yaml) |
+   | Amazon S3 | [aws_s3_storage_secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/aws_s3_storage_secret.yaml) |
+   | Azure Blob Storage | [azure_blob_storage_secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/azure_blob_storage_secret.yaml) |
+   | OCI Object Storage | [oci_storage_secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/oci_storage_secret.yaml) |
 
    Example for Amazon S3:
 
@@ -189,7 +189,7 @@ Bold BI connects to OCI Object Storage through its Amazon S3 Compatibility API, 
      BOLD_SERVICES_STORAGETYPE: "3"
    ```
 
-2. Use [deployment_without_pv.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/deployment_without_pv.yaml) instead of `deployment.yaml`, and **do not** apply a `pvclaim_*.yaml` file. This manifest does not mount a volume and reads the storage settings from your Secret.
+2. Use [deployment_without_pv.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/deployment_without_pv.yaml) instead of `deployment.yaml`, and **do not** apply a `pvclaim_*.yaml` file. This manifest does not mount a volume and reads the storage settings from your Secret.
 
 3. Apply **only one** storage Secret: the one for your provider. The deployment references all three as optional, so the others can be left out.
 
