@@ -35,29 +35,29 @@ Create a working folder and download the following files into it.
 
 | File | Purpose |
 | --- | --- |
-| [namespace.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/namespace.yaml) | Creates the `bold-services` namespace. |
-| [secrets.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/secrets.yaml) | Optional features such as Bing Maps and Azure Application Insights. |
-| [db-server-secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/db-server-secret.yaml) | (Optional) Database connection details for automatic startup. |
-| [license-key-secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/license-key-secret.yaml) | (Optional) Bold BI license key. |
-| [root-user-details.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/root-user-details.yaml) | (Optional) Administrator account for automatic startup. |
-| [log4net_config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/log4net_config.yaml) | Logging configuration. |
-| [branding_config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/branding_config.yaml) | (Optional) Logos, site name, and site identifier. |
-| [bold-services-urls-config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/bold-services-urls-config.yaml) | Internal service URLs. |
-| [hpa_gke.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/hpa_gke.yaml) | Horizontal Pod Autoscaler rules. |
-| [service.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/service.yaml) | Kubernetes services for each Bold BI component. |
-| [ingress.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/ingress.yaml) | NGINX ingress rules. |
+| [namespace.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/namespace.yaml) | Creates the `bold-services` namespace. |
+| [secrets.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/secrets.yaml) | Optional features such as Bing Maps and Azure Application Insights. |
+| [db-server-secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/db-server-secret.yaml) | (Optional) Database connection details for automatic startup. |
+| [license-key-secret.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/license-key-secret.yaml) | (Optional) Bold BI license key. |
+| [root-user-details.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/root-user-details.yaml) | (Optional) Administrator account for automatic startup. |
+| [log4net_config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/log4net_config.yaml) | Logging configuration. |
+| [branding_config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/branding_config.yaml) | (Optional) Logos, site name, and site identifier. |
+| [bold-services-urls-config.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/bold-services-urls-config.yaml) | Internal service URLs. |
+| [hpa_gke.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/hpa_gke.yaml) | Horizontal Pod Autoscaler rules. |
+| [service.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/service.yaml) | Kubernetes services for each Bold BI component. |
+| [ingress.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/ingress.yaml) | NGINX ingress rules. |
 
 **Storage files:**
 
 | File | Purpose |
 | --- | --- |
-| [pvclaim_gke.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/pvclaim_gke.yaml) | Persistent Volume and claim for Filestore. |
-| [deployment.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy/deployment.yaml) | Bold BI deployments. |
+| [pvclaim_gke.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/pvclaim_gke.yaml) | Persistent Volume and claim for Filestore. |
+| [deployment.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy/deployment.yaml) | Bold BI deployments. |
 
 > **Tip:** You can download all common files at once with the following commands (Linux, macOS, or Git Bash):
 >
 > ```sh
-> BASE=https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/deploy
+> BASE=https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/deploy
 > for f in pvclaim_gke.yaml deployment.yaml namespace.yaml secrets.yaml db-server-secret.yaml license-key-secret.yaml root-user-details.yaml log4net_config.yaml branding_config.yaml bold-services-urls-config.yaml hpa_gke.yaml service.yaml ingress.yaml; do curl -fsSLO "$BASE/$f"; done
 > ```
 

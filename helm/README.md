@@ -44,7 +44,7 @@ Confirm that the chart is available:
 ```console
 $ helm search repo boldbi
 NAME            CHART VERSION   APP VERSION     DESCRIPTION
-boldbi/boldbi   17.3.14         17.3.14         Embed powerful analytics inside your apps and t...
+boldbi/boldbi   17.4.9         17.4.9         Embed powerful analytics inside your apps and t...
 ```
 
 <details>
@@ -73,13 +73,13 @@ All of your settings go into one `values.yaml` file. Download the starter file f
 
 | Cluster | Starter values file |
 | --- | --- |
-| Amazon EKS | [eks-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/eks-values.yaml) |
-| Amazon EKS with an Application Load Balancer | [eks-alb-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/eks-alb-values.yaml) |
-| Azure AKS | [aks-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/aks-values.yaml) |
-| Oracle OKE | [oke-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/oke-values.yaml) |
-| Google GKE | [gke-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/gke-values.yaml) |
-| Alibaba ACK | [ack-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/ack-values.yaml) |
-| On-premises | [onpremise-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.3.14/helm/custom-values/onpremise-values.yaml) |
+| Amazon EKS | [eks-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/helm/custom-values/eks-values.yaml) |
+| Amazon EKS with an Application Load Balancer | [eks-alb-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/helm/custom-values/eks-alb-values.yaml) |
+| Azure AKS | [aks-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/helm/custom-values/aks-values.yaml) |
+| Oracle OKE | [oke-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/helm/custom-values/oke-values.yaml) |
+| Google GKE | [gke-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/helm/custom-values/gke-values.yaml) |
+| Alibaba ACK | [ack-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/helm/custom-values/ack-values.yaml) |
+| On-premises | [onpremise-values.yaml](https://raw.githubusercontent.com/boldbi/boldbi-server-in-kubernetes/v17.4.9/helm/custom-values/onpremise-values.yaml) |
 
 Then set the **required** values:
 
@@ -225,7 +225,7 @@ See [helm install](https://helm.sh/docs/helm/helm_install/) for more options.
    ```yaml
    image:
      repo: syncfusion
-     tag: 17.3.14
+     tag: 17.4.9
      pullPolicy: IfNotPresent
    ```
 

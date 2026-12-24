@@ -38,7 +38,7 @@ In `my-values.yaml`, set the image repository and tag to the latest version:
 ```yaml
 image:
   repo: syncfusion
-  tag: 17.3.14
+  tag: 17.4.9
 ```
 
 ## Step 3: Send logs to the console
